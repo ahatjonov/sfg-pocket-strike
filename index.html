@@ -1,1 +1,195 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SFG: Pocket Strike</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background: #0d1117; font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; }
+    canvas#gameCanvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+    /* Kirish menyusi */
+    #lobby {
+      position: fixed; inset: 0; background: radial-gradient(circle at center, #1b2432 0%, #090c10 100%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    #lobby h1 { font-size: 2rem; letter-spacing: 2px; color: #f59e0b; text-transform: uppercase; margin-bottom: 6px; text-align: center; }
+    #lobby p.sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 20px; text-align: center; }
+    .card {
+      background: rgba(30, 41, 59, 0.85); border: 1px solid #334155; border-radius: 14px;
+      padding: 20px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 14px;
+    }
+    label { font-size: 0.85rem; color: #cbd5e1; font-weight: 600; }
+    input, select {
+      width: 100%; padding: 11px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 1rem; outline: none;
+    }
+    .team-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn-team {
+      padding: 14px 10px; border: none; border-radius: 10px; font-weight: 700; font-size: 0.95rem;
+      cursor: pointer; color: #fff; transition: transform 0.1s;
+    }
+    .btn-team:active { transform: scale(0.97); }
+    .btn-sf { background: linear-gradient(135deg, #1d4ed8, #2563eb); border: 2px solid #60a5fa; }
+    .btn-t { background: linear-gradient(135deg, #b91c1c, #dc2626); border: 2px solid #f87171; }
+    #netStatus { font-size: 0.8rem; text-align: center; color: #38bdf8; }
+
+    /* O'yin ichidagi HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 10; }
+    .top-bar {
+      position: absolute; top: 10px; left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    #minimap {
+      width: 110px; height: 110px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.35);
+      background: rgba(0,0,0,0.65);
+    }
+    .score-box {
+      background: rgba(15, 23, 42, 0.75); padding: 6px 14px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.15); text-align: center; font-weight: 700; font-size: 0.95rem;
+    }
+    .sf-score { color: #60a5fa; }
+    .t-score { color: #f87171; }
+    #killFeed {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 4px;
+      font-size: 0.78rem; max-width: 170px;
+    }
+    .kill-msg { background: rgba(0,0,0,0.65); padding: 3px 8px; border-radius: 6px; border-right: 3px solid #f59e0b; }
+
+    /* Pastki ko'rsatkichlar */
+    .bottom-stats {
+      position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 14px; background: rgba(15, 23, 42, 0.8);
+      padding: 8px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15);
+      font-weight: 700; font-size: 0.95rem;
+    }
+    .hp-val { color: #4ade80; }
+    .money-val { color: #facc15; }
+    .ammo-val { color: #38bdf8; }
+
+    /* Mobil tugmalar */
+    .touch-zone { position: fixed; inset: 0; pointer-events: none; z-index: 20; display: none; }
+    #joyBase {
+      position: absolute; bottom: 28px; left: 26px; width: 116px; height: 116px;
+      border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.28);
+      pointer-events: auto; touch-action: none;
+    }
+    #joyStick {
+      position: absolute; top: 33px; left: 33px; width: 46px; height: 46px;
+      border-radius: 50%; background: rgba(255,255,255,0.65);
+    }
+    .action-btns {
+      position: absolute; bottom: 26px; right: 20px; display: grid;
+      grid-template-columns: repeat(2, 62px); gap: 10px; pointer-events: auto;
+    }
+    .act-btn {
+      height: 58px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.3);
+      background: rgba(30, 41, 59, 0.78); color: #fff; font-weight: 700; font-size: 0.8rem;
+      display: flex; align-items: center; justify-content: center; touch-action: none;
+    }
+    .act-fire {
+      grid-column: span 2; height: 68px; background: rgba(220, 38, 38, 0.82);
+      border-color: #fca5a5; font-size: 1.05rem;
+    }
+    .act-btn:active { transform: scale(0.93); }
+
+    /* Qurol do'koni */
+    #buyMenu {
+      position: fixed; inset: 0; background: rgba(9, 12, 16, 0.86); z-index: 40;
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .buy-box {
+      background: #1e293b; border: 1px solid #475569; border-radius: 14px;
+      padding: 18px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .buy-item {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; background: #0f172a; border: 1px solid #334155; border-radius: 10px;
+      color: #fff; font-weight: 600; cursor: pointer;
+    }
+    .buy-item span.price { color: #facc15; }
+    .close-buy {
+      margin-top: 6px; padding: 10px; background: #475569; border: none;
+      border-radius: 8px; color: #fff; font-weight: 700; cursor: pointer;
+    }
+    #damageFlash {
+      position: fixed; inset: 0; background: rgba(220, 38, 38, 0.35);
+      pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 15;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="lobby">
+    <h1>SFG: Pocket Strike</h1>
+    <p class="sub">Wi-Fi Hotspot / LAN Multiplayer 3D FPS</p>
+    <div class="card">
+      <div>
+        <label>O'yinchi ismi (Nick)</label>
+        <input type="text" id="playerName" maxlength="14" placeholder="Masalan: Sardor" />
+      </div>
+      <div>
+        <label>Botlar soni (har bir jamoada)</label>
+        <select id="botCount">
+          <option value="2" selected>2 vs 2 Bot</option>
+          <option value="3">3 vs 3 Bot</option>
+          <option value="4">4 vs 4 Bot</option>
+          <option value="0">Faqat do'stlar (Botsiz)</option>
+        </select>
+      </div>
+      <label>Jamoani tanlang va jangni boshlang:</label>
+      <div class="team-btns">
+        <button class="btn-team btn-sf" onclick="startGame('SF')">🛡️ Special Forces</button>
+        <button class="btn-team btn-t" onclick="startGame('T')">🔥 Terrorists</button>
+      </div>
+      <div id="netStatus">LAN Server tekshirilmoqda...</div>
+    </div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+  <div id="damageFlash"></div>
+
+  <div id="hud">
+    <div class="top-bar">
+      <canvas id="minimap" width="110" height="110"></canvas>
+      <div class="score-box">
+        <span class="sf-score">SF: <span id="scoreSF">0</span></span> |
+        <span class="t-score">T: <span id="scoreT">0</span></span>
+      </div>
+      <div id="killFeed"></div>
+    </div>
+
+    <div class="bottom-stats">
+      <span class="hp-val">❤️ <span id="hpText">100</span></span>
+      <span class="money-val">$<span id="moneyText">800</span></span>
+      <span class="ammo-val">🔫 <span id="weaponName">Deagle</span>: <span id="ammoText">7/35</span></span>
+    </div>
+  </div>
+
+  <div class="touch-zone" id="touchZone">
+    <div id="joyBase"><div id="joyStick"></div></div>
+    <div class="action-btns">
+      <button class="act-btn" id="btnBuy">🛒 BUY</button>
+      <button class="act-btn" id="btnSwitch">🔁 QUROL</button>
+      <button class="act-btn" id="btnReload">🔄 RELOAD</button>
+      <button class="act-btn" id="btnScope">🎯 ZOOM</button>
+      <button class="act-btn act-fire" id="btnFire">🔥 OTISH</button>
+    </div>
+  </div>
+
+  <div id="buyMenu">
+    <div class="buy-box">
+      <h3>🛒 Qurollar Do'koni</h3>
+      <button class="buy-item" onclick="buyWeapon('deagle')"><span>Desert Eagle</span><span class="price">$500</span></button>
+      <button class="buy-item" onclick="buyWeapon('mp5')"><span>MP5 Submachine</span><span class="price">$1500</span></button>
+      <button class="buy-item" onclick="buyWeapon('ak47')"><span>AK-47 Avtomat</span><span class="price">$2700</span></button>
+      <button class="buy-item" onclick="buyWeapon('awp')"><span>AWP Snayper</span><span class="price">$4500</span></button>
+      <button class="close-buy" onclick="toggleBuyMenu(false)">Yopish</button>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
 
